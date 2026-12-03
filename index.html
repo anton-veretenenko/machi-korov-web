@@ -2,7 +2,7 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover, interactive-widget=overlays-content">
 		<title>Мачи Коров</title>
 		<style>
 html, body, #canvas {
@@ -338,7 +338,7 @@ body {
 				<img id="status-splash" class="show-image--true fullsize--true use-filter--false" src="index.png" alt="">
 				<progress id="status-progress"></progress>
 				<div id="status-caption">УВЕЛИЧИВАЕМ НАДОИ</div>
-				<div id="status-version">v0.1.220</div>
+				<div id="status-version">v0.1.221</div>
 				<div id="status-notice"></div>
 			</div>
 		</div>
@@ -379,6 +379,10 @@ body {
 				try {
 					if (window.__nameCallback) window.__nameCallback(value || '');
 				} catch (e) {}
+				// Клавиатура не должна оставить канвас в «сжатом» масштабе.
+				setTimeout(function () {
+					try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+				}, 80);
 			}
 			ok.addEventListener('click', function () { closeName(input.value); });
 			cancel.addEventListener('click', function () { closeName(null); });
@@ -391,7 +395,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index-0.1.220","experimentalVK":false,"fileSizes":{"index-0.1.220.pck":19203804,"index-0.1.220.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index-0.1.221","experimentalVK":false,"fileSizes":{"index-0.1.221.pck":19204076,"index-0.1.221.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 
 // На телефоне (экран выше 9:16) игра растягивается на весь экран — полосы не нужны.
