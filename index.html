@@ -216,7 +216,52 @@ body {
 	letter-spacing: 1px;
 	pointer-events: none;
 }
-		</style>
+		
+#name-dialog {
+	display: none;
+	position: fixed;
+	inset: 0;
+	z-index: 100000;
+	background: rgba(0, 0, 0, 0.62);
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+}
+#name-dialog.show { display: flex; }
+#name-dialog .name-panel {
+	width: min(86vw, 360px);
+	box-sizing: border-box;
+	background: #F6ECD6;
+	border: 4px solid #0B1210;
+	box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.45);
+	padding: 18px;
+	font-family: monospace;
+	color: #241C14;
+}
+#name-dialog .name-title { font-size: 16px; margin: 0 0 12px; font-weight: bold; }
+#name-input {
+	width: 100%;
+	box-sizing: border-box;
+	font: 16px monospace;
+	padding: 10px;
+	border: 3px solid #0B1210;
+	background: #fff;
+	color: #241C14;
+	outline: none;
+}
+#name-dialog .name-buttons { display: flex; gap: 10px; margin-top: 14px; }
+#name-dialog button {
+	flex: 1;
+	padding: 12px 8px;
+	font: 14px monospace;
+	font-weight: bold;
+	color: #F6ECD6;
+	background: #2E5F7A;
+	border: 3px solid #0B1210;
+	box-shadow: 3px 3px 0 #0B1210;
+}
+#name-dialog #name-ok { background: #E8791C; }
+</style>
 		<script>
 		// Телеграм и мобильные браузеры блокируют звук до первого касания.
 		// Движок создаёт AudioContext до жеста — перехватываем его и будим
@@ -293,14 +338,60 @@ body {
 				<img id="status-splash" class="show-image--true fullsize--true use-filter--false" src="index.png" alt="">
 				<progress id="status-progress"></progress>
 				<div id="status-caption">УВЕЛИЧИВАЕМ НАДОИ</div>
-				<div id="status-version">v0.1.211</div>
+				<div id="status-version">v0.1.214</div>
 				<div id="status-notice"></div>
 			</div>
 		</div>
 
+		<div id="name-dialog" aria-hidden="true">
+			<div class="name-panel">
+				<div class="name-title">ТВОЁ ИМЯ</div>
+				<input id="name-input" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false">
+				<div class="name-buttons">
+					<button id="name-cancel" type="button">ОТМЕНА</button>
+					<button id="name-ok" type="button">ГОТОВО</button>
+				</div>
+			</div>
+		</div>
+
+		<script>
+		(function () {
+			var dlg = document.getElementById('name-dialog');
+			var input = document.getElementById('name-input');
+			var ok = document.getElementById('name-ok');
+			var cancel = document.getElementById('name-cancel');
+			if (!dlg || !input || !ok || !cancel) return;
+			window.__nameResolved = false;
+			window.__nameValue = null;
+			window.__nameOpen = function (current) {
+				window.__nameResolved = false;
+				window.__nameValue = null;
+				input.value = current || '';
+				dlg.classList.add('show');
+				input.focus();
+				try { input.select(); } catch (e) {}
+			};
+			function closeName(value) {
+				window.__nameValue = value;
+				window.__nameResolved = true;
+				dlg.classList.remove('show');
+				input.blur();
+				try {
+					if (window.__nameCallback) window.__nameCallback(value || '');
+				} catch (e) {}
+			}
+			ok.addEventListener('click', function () { closeName(input.value); });
+			cancel.addEventListener('click', function () { closeName(null); });
+			input.addEventListener('keydown', function (e) {
+				if (e.key === 'Enter') { e.preventDefault(); closeName(input.value); }
+				else if (e.key === 'Escape') { e.preventDefault(); closeName(null); }
+			});
+		})();
+		</script>
+
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index-0.1.211","experimentalVK":false,"fileSizes":{"index-0.1.211.pck":19199372,"index-0.1.211.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index-0.1.214","experimentalVK":false,"fileSizes":{"index-0.1.214.pck":19203820,"index-0.1.214.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 
 // На телефоне (экран выше 9:16) игра растягивается на весь экран — полосы не нужны.
