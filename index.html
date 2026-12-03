@@ -338,7 +338,7 @@ body {
 				<img id="status-splash" class="show-image--true fullsize--true use-filter--false" src="index.png" alt="">
 				<progress id="status-progress"></progress>
 				<div id="status-caption">УВЕЛИЧИВАЕМ НАДОИ</div>
-				<div id="status-version">v0.1.221</div>
+				<div id="status-version">v0.1.222</div>
 				<div id="status-notice"></div>
 			</div>
 		</div>
@@ -363,10 +363,47 @@ body {
 			if (!dlg || !input || !ok || !cancel) return;
 			window.__nameResolved = false;
 			window.__nameValue = null;
+			var canvasFrozen = false;
+			var savedCanvasStyle = '';
+			function freezeCanvas() {
+				if (canvasFrozen) return;
+				var cv = document.getElementById('canvas');
+				if (!cv) return;
+				var rect = cv.getBoundingClientRect();
+				savedCanvasStyle = cv.getAttribute('style') || '';
+				canvasFrozen = true;
+				window.__freezeResize = true;
+				cv.style.position = 'fixed';
+				cv.style.left = '0';
+				cv.style.top = '0';
+				cv.style.width = rect.width + 'px';
+				cv.style.height = rect.height + 'px';
+				cv.style.zIndex = '2';
+				document.body.style.overflow = 'hidden';
+			}
+			function unfreezeCanvas() {
+				if (!canvasFrozen) return;
+				canvasFrozen = false;
+				window.__freezeResize = false;
+				var cv = document.getElementById('canvas');
+				if (cv) cv.setAttribute('style', savedCanvasStyle || '');
+				setTimeout(function () {
+					try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+				}, 120);
+				setTimeout(function () {
+					try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+				}, 600);
+			}
+			window.addEventListener('resize', function (e) {
+				if (window.__freezeResize) {
+					e.stopImmediatePropagation();
+				}
+			}, true);
 			window.__nameOpen = function (current) {
 				window.__nameResolved = false;
 				window.__nameValue = null;
 				input.value = current || '';
+				freezeCanvas();
 				dlg.classList.add('show');
 				input.focus();
 				try { input.select(); } catch (e) {}
@@ -379,10 +416,9 @@ body {
 				try {
 					if (window.__nameCallback) window.__nameCallback(value || '');
 				} catch (e) {}
-				// Клавиатура не должна оставить канвас в «сжатом» масштабе.
-				setTimeout(function () {
-					try { window.dispatchEvent(new Event('resize')); } catch (e) {}
-				}, 80);
+				// Ждём, пока WebView вернёт нормальный размер, и только потом
+				// отпускаем канвас — иначе он останется сжатым.
+				setTimeout(unfreezeCanvas, 700);
 			}
 			ok.addEventListener('click', function () { closeName(input.value); });
 			cancel.addEventListener('click', function () { closeName(null); });
@@ -395,7 +431,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index-0.1.221","experimentalVK":false,"fileSizes":{"index-0.1.221.pck":19204076,"index-0.1.221.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index-0.1.222","experimentalVK":false,"fileSizes":{"index-0.1.222.pck":19204044,"index-0.1.222.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 
 // На телефоне (экран выше 9:16) игра растягивается на весь экран — полосы не нужны.
