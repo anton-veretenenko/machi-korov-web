@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мачи Коров · сервер</title>
+<style>
+  :root {
+    --bg: #0b1c28;
+    --panel: #142c3a;
+    --panel2: #1b394a;
+    --paper: #f4ead6;
+    --muted: #9db4c0;
+    --orange: #e8801f;
+    --green: #4c9e6d;
+    --red: #d05a4f;
+    --blue: #3f7fa6;
+    --line: #2b4a5c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 22px;
+    background:
+      radial-gradient(circle at 20% 0%, #17384a 0, transparent 40%),
+      radial-gradient(circle at 90% 20%, #2a2450 0, transparent 45%),
+      var(--bg);
+    color: var(--paper);
+    font-family: "Courier New", monospace;
+    min-height: 100vh;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  h1 { margin: 0; font-size: 26px; letter-spacing: 1px; }
+  h2 { margin: 0 0 10px; font-size: 16px; color: var(--orange); }
+  .sub { color: var(--muted); font-size: 13px; }
+  .pill {
+    display: inline-block;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .pill.on { color: #b8f0c9; border-color: var(--green); }
+  .pill.off { color: #ffc0b8; border-color: var(--red); }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .stat {
+    background: linear-gradient(180deg, var(--panel2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .stat .num { font-size: 26px; font-weight: bold; color: var(--paper); }
+  .stat .cap { font-size: 11px; color: var(--muted); margin-top: 4px; text-transform: uppercase; }
+  .tables {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 12px;
+  }
+  .table {
+    background: linear-gradient(180deg, #16323f, #10252f);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 13px 14px;
+  }
+  .table-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .table-name { font-size: 16px; font-weight: bold; }
+  .table-id { color: var(--muted); font-size: 11px; }
+  .badge {
+    display: inline-block;
+    border-radius: 5px;
+    padding: 2px 7px;
+    font-size: 10px;
+    margin-left: 6px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .badge.priv { color: #ffd9a0; border-color: #8a6a2e; }
+  .badge.pub { color: #b8e0f0; border-color: var(--blue); }
+  .badge.waiting { color: #ffd9a0; border-color: #8a6a2e; }
+  .badge.playing { color: #b8f0c9; border-color: var(--green); }
+  .badge.finished { color: #d9d9d9; border-color: #667; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 7px; line-height: 1.55; }
+  .players { margin-top: 9px; display: flex; flex-direction: column; gap: 4px; }
+  .player { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .player .left { color: var(--paper); }
+  .player .right {
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .player .right .icon {
+    display: inline-flex;
+    width: 15px;
+    height: 15px;
+  }
+  .player .right .icon svg { width: 15px; height: 15px; display: block; }
+  .player .right .val { min-width: 12px; }
+  .player .right .sep { color: #3d6274; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #556; }
+  .dot.ok { background: var(--green); }
+  .dot.ai { background: var(--orange); }
+  .dot.off { background: var(--red); }
+  .empty {
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    padding: 22px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .journals { margin-top: 22px; }
+  .jrow {
+    display: flex; justify-content: space-between; gap: 12px;
+    border-bottom: 1px solid var(--line);
+    padding: 7px 2px; font-size: 12px; color: var(--muted);
+  }
+  .jrow.clickable { cursor: pointer; }
+  .jrow.clickable:hover { background: rgba(63, 127, 166, 0.12); }
+  .jrow b { color: var(--paper); }
+  #journal-modal {
+    position: fixed; inset: 0; z-index: 60;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(4, 12, 18, 0.86);
+    padding: 20px;
+  }
+  #journal-modal.hidden { display: none; }
+  .journal-card {
+    width: min(820px, 100%); max-height: 88vh;
+    display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 18px;
+  }
+  .journal-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .journal-head h2 { margin: 0; }
+  .journal-close {
+    background: transparent; border: 1px solid var(--line);
+    border-radius: 8px; color: var(--muted); font: inherit;
+    padding: 6px 10px; cursor: pointer;
+  }
+  .journal-body {
+    margin-top: 12px; overflow: auto;
+    font-size: 12px; line-height: 1.6; color: #4A3B2C;
+    background: #f4ead6; border: 1px solid #c9b79a;
+    border-radius: 10px; padding: 14px 16px;
+  }
+  .jline { white-space: pre-wrap; }
+  .jsection {
+    margin-top: 10px; color: #7A5C15; font-weight: bold;
+    white-space: pre-wrap;
+  }
+  .jgold { color: #7A5C15; }
+  .jmuted { color: #8A7A68; }
+  .jred { color: #A83E3E; }
+  .jgreen { color: #2E7D4F; }
+  .jblue { color: #3F7FA6; }
+  .jorange { color: #C4702A; }
+  .jpurple { color: #6B4E8E; }
+  .jwin { color: #E8801F; font-weight: bold; }
+  .jbold { font-weight: bold; }
+  .journal-players { color: var(--muted); font-size: 12px; margin-top: 8px; line-height: 1.6; }
+  .journal-players b { color: var(--paper); }
+  footer { margin-top: 24px; color: #617b88; font-size: 11px; }
+  #login {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(4, 12, 18, 0.88);
+    backdrop-filter: blur(3px);
+  }
+  #login.hidden { display: none; }
+  .login-card {
+    width: min(430px, calc(100vw - 40px));
+    background: linear-gradient(180deg, var(--panel2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px;
+  }
+  .login-card h2 { margin-bottom: 8px; }
+  .login-card p { color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .login-card input {
+    width: 100%; margin-top: 10px; padding: 11px 12px;
+    border-radius: 8px; border: 1px solid var(--line);
+    background: #0c202b; color: var(--paper);
+    font: inherit; font-size: 14px;
+  }
+  .login-card button {
+    width: 100%; margin-top: 12px; padding: 12px;
+    border-radius: 8px; border: 1px solid var(--orange);
+    background: var(--orange); color: #1a1005;
+    font: inherit; font-weight: bold; cursor: pointer;
+  }
+  .login-error { color: #ffb3aa; font-size: 12px; min-height: 18px; margin-top: 8px; }
+  .logout {
+    margin-left: auto; background: transparent; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 5px 10px; cursor: pointer; font: inherit; font-size: 11px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>МАЧИ КОРОВ · СЕРВЕР</h1>
+  <span id="conn" class="pill off">нет связи</span>
+  <span id="updated" class="sub">—</span>
+  <button id="logout" class="logout hidden">Выйти</button>
+</header>
+
+<div id="login" class="hidden">
+  <div class="login-card">
+    <h2>Локальный дашборд</h2>
+    <p>Страница доступна только на этом сервере. Введите пароль из
+      <b>MK_DASHBOARD_PASSWORD</b>.</p>
+    <input id="password" type="password" autocomplete="current-password" placeholder="Пароль">
+    <button id="login-btn">Войти</button>
+    <div id="login-error" class="login-error"></div>
+  </div>
+</div>
+
+<section class="stats" id="stats"></section>
+
+<section>
+  <h2>Столы</h2>
+  <div class="tables" id="tables"><div class="empty">Ожидание данных…</div></div>
+</section>
+
+<section class="journals">
+  <h2>История столов</h2>
+  <div class="sub" style="margin-bottom:8px">Нажми на запись, чтобы открыть журнал партии.</div>
+  <div id="journals"><div class="empty">Пока нет журналов.</div></div>
+</section>
+
+<footer>Дашборд только читает состояние сервера. Правила и ходы выполняются на сервере.</footer>
+
+<div id="journal-modal" class="hidden">
+  <div class="journal-card">
+    <div class="journal-head">
+      <div>
+        <h2 id="journal-title">Журнал</h2>
+        <div id="journal-meta" class="table-id"></div>
+      </div>
+      <button id="journal-close" class="journal-close">Закрыть</button>
+    </div>
+    <div id="journal-players" class="journal-players"></div>
+    <div id="journal-body" class="journal-body"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const forced = params.get("server");
+  let ws = null;
+  let reconnectTimer = null;
+  let authFailed = false;
+  const PW_KEY = "mk_dash_pw";
+  let password = sessionStorage.getItem(PW_KEY) || "";
+
+  function wsUrl() {
+    if (forced) return forced;
+    if (window.__MK_DASHBOARD_WS) return window.__MK_DASHBOARD_WS;
+    return location.protocol === "https:" ? "wss://127.0.0.1:8090" : "ws://127.0.0.1:8090";
+  }
+
+  function fmtUptime(sec) {
+    sec = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return pad(h) + ":" + pad(m) + ":" + pad(s);
+  }
+
+  const phaseNames = {
+    waiting: "ожидание",
+    draft: "набор",
+    roll: "бросок",
+    build: "стройка",
+  };
+  const statusNames = {
+    waiting: "Ждёт игроков",
+    playing: "Играет",
+    finished: "Завершён",
+    closed: "Закрыт",
+  };
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function stat(num, cap) {
+    const d = el("div", "stat");
+    d.appendChild(el("div", "num", String(num)));
+    d.appendChild(el("div", "cap", cap));
+    return d;
+  }
+
+  const ICONS = {
+    coin: '<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<rect x="2" y="0" width="4" height="8" fill="#2b1d12"/>' +
+      '<rect x="0" y="2" width="8" height="4" fill="#2b1d12"/>' +
+      '<rect x="2" y="1" width="4" height="6" fill="#f2c14e"/>' +
+      '<rect x="1" y="2" width="6" height="4" fill="#f2c14e"/>' +
+      '<rect x="2" y="2" width="1" height="1" fill="#fff2b0"/></svg>',
+    farm: '<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<rect x="3" y="0" width="2" height="1" fill="#2b1d12"/>' +
+      '<rect x="2" y="1" width="4" height="1" fill="#2b1d12"/>' +
+      '<rect x="1" y="2" width="6" height="1" fill="#2b1d12"/>' +
+      '<rect x="0" y="3" width="8" height="1" fill="#2b1d12"/>' +
+      '<rect x="3" y="1" width="2" height="1" fill="#e8801f"/>' +
+      '<rect x="2" y="2" width="4" height="1" fill="#e8801f"/>' +
+      '<rect x="1" y="3" width="6" height="1" fill="#e8801f"/>' +
+      '<rect x="1" y="4" width="6" height="4" fill="#f4ead6"/>' +
+      '<rect x="3" y="5" width="2" height="3" fill="#5a3b24"/>' +
+      '<rect x="1" y="7" width="6" height="1" fill="#2b1d12"/></svg>',
+    star: '<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<rect x="3" y="0" width="2" height="2" fill="#f2d98a"/>' +
+      '<rect x="2" y="1" width="4" height="2" fill="#f2d98a"/>' +
+      '<rect x="0" y="2" width="8" height="1" fill="#f2d98a"/>' +
+      '<rect x="1" y="3" width="6" height="1" fill="#f2d98a"/>' +
+      '<rect x="2" y="4" width="4" height="1" fill="#f2d98a"/>' +
+      '<rect x="1" y="5" width="2" height="2" fill="#f2d98a"/>' +
+      '<rect x="5" y="5" width="2" height="2" fill="#f2d98a"/>' +
+      '<rect x="2" y="1" width="1" height="1" fill="#fffbe0"/></svg>',
+  };
+
+  function icon(name, title) {
+    const s = el("span", "icon");
+    s.innerHTML = ICONS[name] || "";
+    s.title = title;
+    s.setAttribute("role", "img");
+    s.setAttribute("aria-label", title);
+    return s;
+  }
+
+  function render(data) {
+    const server = data.server || {};
+    const stats = data.stats || {};
+    const tables = Array.isArray(data.tables) ? data.tables : [];
+    const journals = Array.isArray(data.journals) ? data.journals : [];
+
+    $("stats").replaceChildren(
+      stat(tables.length, "столов"),
+      stat(server.playing || 0, "играют"),
+      stat(server.waiting || 0, "ждут"),
+      stat(server.players_connected || 0, "людей онлайн"),
+      stat(server.ai || 0, "ИИ за столами"),
+      stat(stats.actions || 0, "действий"),
+      stat(stats.games_finished || 0, "партий завершено"),
+      stat(server.max_tables || 25, "лимит столов"),
+      stat(fmtUptime(server.uptime_s), "аптайм")
+    );
+
+    const box = $("tables");
+    box.replaceChildren();
+    if (tables.length === 0) {
+      box.appendChild(el("div", "empty", "Открытых столов нет."));
+    } else {
+      for (const t of tables) {
+        const card = el("div", "table");
+        const head = el("div", "table-head");
+        const left = el("div");
+        const nm = el("div", "table-name", t.name || "Стол");
+        nm.appendChild(el("span", "badge " + (t.visibility === "private" ? "priv" : "pub"),
+          t.visibility === "private" ? "приватный" : "публичный"));
+        if (t.approval_required) nm.appendChild(el("span", "badge", "по заявке"));
+        left.appendChild(nm);
+        left.appendChild(el("div", "table-id", (t.table_id || "") + " · " + (statusNames[t.status] || t.status || "")));
+        const status = el("span", "badge " + (t.status || ""), statusNames[t.status] || t.status || "?");
+        head.appendChild(left);
+        head.appendChild(status);
+        card.appendChild(head);
+
+        const meta = el("div", "meta");
+        const parts = [];
+        if (t.status === "playing" || t.status === "waiting") {
+          parts.push("ход: " + (t.turn || 0));
+          parts.push("фаза: " + (phaseNames[t.phase] || t.phase || "—"));
+          parts.push("ходит: " + (t.active_name || "—"));
+        }
+        if (t.last_roll && t.last_roll.length) {
+          parts.push("кубики: " + t.last_roll.join("+") + " = " + (t.last_sum || 0));
+        }
+        if (t.seed) parts.push("seed: " + t.seed);
+        if (t.winner_name) parts.push("победитель: " + t.winner_name);
+        if (t.requests) parts.push("заявок: " + t.requests);
+        meta.textContent = parts.join(" · ");
+        card.appendChild(meta);
+
+        const players = el("div", "players");
+        for (const p of (t.players || [])) {
+          const row = el("div", "player");
+          const l = el("div", "left");
+          const dot = el("span", "dot " + (p.ai_active || p.kind === "ai" ? "ai" : (p.connected ? "ok" : "off")));
+          l.appendChild(dot);
+          l.appendChild(document.createTextNode(p.name || "Игрок"));
+          if (p.ai_active || p.kind === "ai") l.appendChild(document.createTextNode(" · ИИ"));
+          else if (!p.connected) l.appendChild(document.createTextNode(" · нет связи"));
+          row.appendChild(l);
+          const right = el("div", "right");
+          right.appendChild(icon("coin", "Монеты"));
+          right.appendChild(el("span", "val", String(p.coins || 0)));
+          right.appendChild(el("span", "sep", "·"));
+          right.appendChild(icon("farm", "Ферма"));
+          right.appendChild(el("span", "val", String(p.city || 0)));
+          right.appendChild(el("span", "sep", "·"));
+          right.appendChild(icon("star", "Достопримечательности"));
+          right.appendChild(el("span", "val", String(p.landmarks || 0)));
+          row.appendChild(right);
+          players.appendChild(row);
+        }
+        card.appendChild(players);
+        box.appendChild(card);
+      }
+    }
+
+    const jbox = $("journals");
+    jbox.replaceChildren();
+    if (journals.length === 0) {
+      jbox.appendChild(el("div", "empty", "Пока нет журналов."));
+    } else {
+      for (const j of journals) {
+        const row = el("div", "jrow clickable");
+        row.title = "Открыть журнал";
+        const left = el("div");
+        left.appendChild(el("b", "", j.name || "Стол"));
+        left.appendChild(document.createTextNode(" · " + (j.finished_at || "")));
+        if (j.winner_name) left.appendChild(document.createTextNode(" · победитель: " + j.winner_name));
+        row.appendChild(left);
+        row.appendChild(el("div", "", "ходов: " + (j.turn || 0) + " · игроков: " +
+          (j.players_count || 0) + (j.seed ? " · seed: " + j.seed : "")));
+        row.addEventListener("click", function () { openJournal(j.id || ""); });
+        jbox.appendChild(row);
+      }
+    }
+
+    $("updated").textContent = "обновлено " + new Date().toLocaleTimeString("ru-RU");
+  }
+
+  function showLogin(message) {
+    $("login").classList.remove("hidden");
+    $("logout").classList.add("hidden");
+    $("login-error").textContent = message || "";
+    $("password").focus();
+  }
+
+  function hideLogin() {
+    $("login").classList.add("hidden");
+    $("logout").classList.toggle("hidden", !password);
+  }
+
+  function journalNames(data) {
+    const names = {};
+    for (const p of (data.players || [])) names[p.id] = p.name || "?";
+    return names;
+  }
+
+  function journalCoins(ev, names) {
+    const coins = ev.coins;
+    if (!coins || typeof coins !== "object") return "";
+    const parts = [];
+    for (const k of Object.keys(coins)) {
+      const id = Number(k);
+      parts.push((names[id] || names[k] || "?") + " " + (coins[k] || 0));
+    }
+    return parts.join(" · ");
+  }
+
+  function cardTag(ev) {
+    const act = ev.card_activation || "";
+    return act ? " [" + act + "]" : "";
+  }
+
+  function addJLine(frag, parts, cls) {
+    const line = el("div", "jline" + (cls ? " " + cls : ""));
+    for (const p of parts) {
+      if (typeof p === "string") {
+        line.appendChild(document.createTextNode(p));
+      } else {
+        const s = el("span", p.c || "", p.t || "");
+        if (p.b) s.classList.add("jbold");
+        line.appendChild(s);
+      }
+    }
+    frag.appendChild(line);
+  }
+
+  function addJSection(frag, text) {
+    frag.appendChild(el("div", "jsection", text));
+  }
+
+  function renderJournalBody(data) {
+    const frag = document.createDocumentFragment();
+    const names = journalNames(data);
+    const events = Array.isArray(data.events) ? data.events : [];
+    const nm = (id) => names[id] || names[String(id)] || "?";
+    for (const ev of events) {
+      const t = ev.type || "";
+      if (t === "game_start") continue;
+      if (t === "draft_start") {
+        addJSection(frag, "=== Набор карт · 3 раунда ===");
+        addJLine(frag, ["Первым ходит ", {t: nm(ev.player), c: "jgold"}]);
+        const cl = journalCoins(ev, names);
+        if (cl) addJLine(frag, [{t: "Монеты: " + cl, c: "jmuted"}]);
+        continue;
+      }
+      if (t === "draft_build") {
+        addJLine(frag, [
+          "Набор " + (ev.round || 0) + "/3 · " + nm(ev.player) + " → «" +
+          (ev.card_name || ev.card || "") + "»" + cardTag(ev) + " (-" + (ev.cost || 0) + ")",
+        ], "jblue");
+        continue;
+      }
+      if (t === "draft_pass") {
+        addJLine(frag, ["Набор " + (ev.round || 0) + "/3 · " + nm(ev.player) + " → пропуск"], "jmuted");
+        continue;
+      }
+      if (t === "draft_end") {
+        addJLine(frag, [{t: "Набор завершён, начинаются ходы", c: "jmuted"}]);
+        continue;
+      }
+      if (t === "draft_turn") {
+        addJLine(frag, [{t: "Набор " + (ev.round || 0) + "/3 · " + nm(ev.player) +
+          " · монеты: " + journalCoins(ev, names), c: "jmuted"}]);
+        continue;
+      }
+      if (t === "turn_start") {
+        addJSection(frag, "=== Ход " + (ev.turn || 0) + " · " + nm(ev.player) + " ===");
+        const cl = journalCoins(ev, names);
+        if (cl) addJLine(frag, [{t: "Монеты: " + cl, c: "jmuted"}]);
+        continue;
+      }
+      if (t === "roll") {
+        const dice = Array.isArray(ev.dice) ? ev.dice : [];
+        if (dice.length > 1) {
+          addJLine(frag, ["Бросок: " + dice.join("+") + " = ", {t: String(ev.sum || 0), b: true}]);
+        } else {
+          addJLine(frag, ["Бросок: ", {t: String(ev.sum || 0), b: true}]);
+        }
+        continue;
+      }
+      if (t === "income") {
+        const owner = ev.owner !== undefined ? ev.owner : ev.player;
+        const amount = Number(ev.amount || 0);
+        const cname = ev.card_name || ev.card || "";
+        if (ev.victim !== undefined) {
+          addJLine(frag, [
+            nm(owner) + ": «" + cname + "»" + cardTag(ev) + " — забирает " + amount +
+            " у " + nm(ev.victim),
+          ], amount > 0 ? "jred" : "jmuted");
+        } else {
+          addJLine(frag, [
+            nm(owner) + ": «" + cname + "»" + cardTag(ev) + " ",
+            {t: (amount >= 0 ? "+" : "") + amount, c: amount >= 0 ? "jgreen" : "jred"},
+          ]);
+        }
+        continue;
+      }
+      if (t === "pity") {
+        addJLine(frag, ["Монета жалости: " + nm(ev.player) + " +1"], "jgold");
+        continue;
+      }
+      if (t === "buy") {
+        addJLine(frag, [nm(ev.player) + " купил «" + (ev.card_name || ev.card || "") + "»" +
+          cardTag(ev) + " за " + (ev.cost || 0)], "jblue");
+        continue;
+      }
+      if (t === "build_landmark") {
+        addJLine(frag, [nm(ev.player) + " построил достопримечательность «" +
+          (ev.card_name || ev.card || "") + "» за " + (ev.cost || 0)], "jorange");
+        continue;
+      }
+      if (t === "reveal") {
+        addJLine(frag, ["Рынок: «" + (ev.card_name || ev.card || "") + "» (ряд " +
+          ((ev.row || 0) + 1) + ", слот " + ((ev.col || 0) + 1) + ")"], "jmuted");
+        continue;
+      }
+      if (t === "turn_end") {
+        addJLine(frag, [{t: "Ход завершён", c: "jmuted"}]);
+        continue;
+      }
+      if (t === "extra_turn") {
+        addJLine(frag, ["Дополнительный ход: " + nm(ev.player)], "jgold");
+        continue;
+      }
+      if (t === "give_enterprise") {
+        addJLine(frag, [nm(ev.from) + " отдал «" + (ev.card_name || ev.card || "") +
+          "» игроку " + nm(ev.to)], "jpurple");
+        continue;
+      }
+      if (t === "redistribute") {
+        addJLine(frag, ["Монеты перераспределены: по " + (ev.target || 0)], "jblue");
+        continue;
+      }
+      if (t === "win") {
+        addJSection(frag, "ПОБЕДА: " + nm(ev.player) + "!");
+      }
+    }
+    const seen = {};
+    for (const ev of events) {
+      if (ev.card && ev.card_effect) seen[ev.card] = ev;
+    }
+    const keys = Object.keys(seen).sort((a, b) =>
+      String(seen[a].card_name || a).localeCompare(String(seen[b].card_name || b)));
+    if (keys.length) {
+      addJSection(frag, "=== Карты партии ===");
+      for (const k of keys) {
+        const ev = seen[k];
+        addJLine(frag, ["«" + (ev.card_name || k) + "»" + cardTag(ev) + " — " +
+          (ev.card_effect || "")], "jmuted");
+      }
+    }
+    return frag;
+  }
+
+  function openJournal(id) {
+    if (!id || !ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({t: "dashboard.journal", v: 1, id: 9001, d: {id: id}}));
+  }
+
+  function renderJournal(d) {
+    const data = d.data || {};
+    const players = Array.isArray(data.players) ? data.players : [];
+    $("journal-title").textContent = data.table_name || "Журнал партии";
+    const meta = [];
+    if (data.version) meta.push("версия " + data.version);
+    if (data.seed) meta.push("seed " + data.seed);
+    if (data.finished_at) meta.push("завершён " + data.finished_at);
+    if (data.visibility) meta.push(data.visibility === "private" ? "приватный" : "публичный");
+    $("journal-meta").textContent = meta.join(" · ");
+    const pbox = $("journal-players");
+    pbox.replaceChildren();
+    for (const p of players) {
+      const line = el("div");
+      line.appendChild(el("b", "", p.name || "Игрок"));
+      line.appendChild(document.createTextNode(" · " + (p.human ? "человек" : "ИИ") +
+        " · монет " + (p.coins || 0) + " · ферма " + (p.city || 0) + " · ★ " + (p.landmarks || 0)));
+      if (p.client_version) line.appendChild(document.createTextNode(" · клиент v" + p.client_version));
+      if (p.telegram_username) line.appendChild(document.createTextNode(" · @" + p.telegram_username));
+      if (p.telegram_id) line.appendChild(document.createTextNode(" · tg " + p.telegram_id));
+      pbox.appendChild(line);
+    }
+    const body = $("journal-body");
+    body.replaceChildren();
+    if (Array.isArray(data.events) && data.events.length) {
+      body.appendChild(renderJournalBody(data));
+    } else {
+      body.textContent = d.text || "Журнал пуст.";
+    }
+    $("journal-modal").classList.remove("hidden");
+  }
+
+  function connect() {
+    clearTimeout(reconnectTimer);
+    const url = wsUrl();
+    try { ws = new WebSocket(url); } catch (e) { schedule(); return; }
+    ws.onopen = function () {
+      $("conn").className = "pill on";
+      $("conn").textContent = "на связи";
+      ws.send(JSON.stringify({
+        t: "dashboard.subscribe", v: 1, id: 1, d: { password: password }
+      }));
+    };
+    ws.onmessage = function (ev) {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (!msg) return;
+      if (msg.t === "dashboard.state") {
+        authFailed = false;
+        hideLogin();
+        render(msg.d || {});
+        return;
+      }
+      if (msg.t === "dashboard.journal") {
+        renderJournal(msg.d || {});
+        return;
+      }
+      if (msg.t === "error") {
+        const code = (msg.d || {}).code || "";
+        if (code === "dashboard_auth" || code === "dashboard_disabled" ||
+            code === "dashboard_local_only") {
+          authFailed = true;
+          sessionStorage.removeItem(PW_KEY);
+          password = "";
+          $("conn").className = "pill off";
+          $("conn").textContent = "нет доступа";
+          showLogin((msg.d || {}).message || "Доступ закрыт");
+          try { ws.close(); } catch (e) {}
+        }
+      }
+    };
+    ws.onclose = function () {
+      $("conn").className = "pill off";
+      $("conn").textContent = "нет связи";
+      if (!authFailed) schedule();
+    };
+    ws.onerror = function () { try { ws.close(); } catch (e) {} };
+  }
+
+  function schedule() {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connect, 2500);
+  }
+
+  function submitLogin() {
+    const value = $("password").value || "";
+    if (!value) {
+      $("login-error").textContent = "Введите пароль";
+      return;
+    }
+    password = value;
+    sessionStorage.setItem(PW_KEY, password);
+    authFailed = false;
+    $("login-error").textContent = "";
+    connect();
+  }
+
+  $("login-btn").addEventListener("click", submitLogin);
+  $("password").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") submitLogin();
+  });
+  $("logout").addEventListener("click", function () {
+    sessionStorage.removeItem(PW_KEY);
+    password = "";
+    if (ws) { try { ws.close(); } catch (e) {} }
+    showLogin("");
+  });
+  $("journal-close").addEventListener("click", function () {
+    $("journal-modal").classList.add("hidden");
+  });
+  $("journal-modal").addEventListener("click", function (e) {
+    if (e.target === $("journal-modal")) $("journal-modal").classList.add("hidden");
+  });
+
+  connect();
+})();
+</script>
+</body>
+</html>
