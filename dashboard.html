@@ -39,6 +39,8 @@
   h1 { margin: 0; font-size: 26px; letter-spacing: 1px; }
   h1 .ver { color: var(--muted); font-size: 14px; letter-spacing: 0; margin-left: 6px; }
   h2 { margin: 0 0 10px; font-size: 16px; color: var(--orange); }
+  section + section { margin-top: 24px; }
+  section > h2 { min-height: 20px; }
   .sub { color: var(--muted); font-size: 13px; }
   .pill {
     display: inline-block;
@@ -64,6 +66,16 @@
   }
   .stat .num { font-size: 26px; font-weight: bold; color: var(--paper); }
   .stat .cap { font-size: 11px; color: var(--muted); margin-top: 4px; text-transform: uppercase; }
+  .stat.wide { display: flex; align-items: center; gap: 12px; }
+  .loadbar {
+    width: 10px; height: 46px; border: 1px solid var(--line);
+    border-radius: 3px; background: #0a1a24; position: relative; overflow: hidden;
+  }
+  .loadbar i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--green); }
+  .limits { margin-top: 0; display: flex; flex-direction: column; gap: 4px; }
+  .limit-row { display: flex; gap: 10px; font-size: 12px; color: var(--muted); }
+  .limit-row b { color: #ffb3aa; font-weight: normal; }
+  #maint.on { color: #ffd9a0; border-color: #8a6a2e; }
   .tables {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
@@ -216,6 +228,7 @@
   <h1>МАЧИ КОРОВ · СЕРВЕР <span id="ver" class="ver"></span></h1>
   <span id="conn" class="pill off">нет связи</span>
   <span id="updated" class="sub">—</span>
+  <button id="maint" class="logout">Включить обслуживание</button>
   <button id="logout" class="logout hidden">Выйти</button>
 </header>
 
@@ -231,6 +244,11 @@
 </div>
 
 <section class="stats" id="stats"></section>
+
+<section>
+  <h2>Срабатывания лимитов</h2>
+  <div id="limits" class="limits"><div class="empty">Пока не было.</div></div>
+</section>
 
 <section>
   <h2>Столы</h2>
@@ -312,6 +330,23 @@
     return d;
   }
 
+  function clientStat(clients, maxClients) {
+    const d = el("div", "stat wide");
+    const bar = el("div", "loadbar");
+    const fill = document.createElement("i");
+    const ratio = maxClients > 0 ? Math.min(1, clients / maxClients) : 0;
+    fill.style.height = Math.round(ratio * 100) + "%";
+    fill.style.background = ratio >= 0.9 ? "#e05a4a" : (ratio >= 0.7 ? "#e0a23a" : "#5fbf7f");
+    bar.appendChild(fill);
+    d.appendChild(bar);
+    const box = el("div");
+    box.appendChild(el("div", "num", String(clients)));
+    box.appendChild(el("div", "cap", "клиентов"));
+    d.appendChild(box);
+    d.title = clients + " из " + maxClients;
+    return d;
+  }
+
   const ICONS = {
     coin: '<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">' +
       '<rect x="2" y="0" width="4" height="8" fill="#2b1d12"/>' +
@@ -360,17 +395,41 @@
     if (ver) ver.textContent = server.version ? "v" + server.version : "";
 
     $("stats").replaceChildren(
+      clientStat(server.clients || 0, server.max_clients || 0),
       stat(tables.length, "столов"),
       stat(server.playing || 0, "играют"),
       stat(server.waiting || 0, "ждут"),
       stat(server.players_connected || 0, "людей онлайн"),
       stat(server.ai || 0, "ИИ за столами"),
+      stat(server.msg_per_sec || 0, "сообщений/с"),
       stat(stats.actions || 0, "действий"),
       stat(stats.games_finished || 0, "партий завершено"),
       stat(server.max_tables || 25, "лимит столов"),
       stat(fmtUptime(server.uptime_s), "аптайм"),
       stat(server.version || "—", "версия сервера")
     );
+
+    const maintBtn = $("maint");
+    if (maintBtn) {
+      maintBtn.classList.toggle("on", !!server.maintenance);
+      maintBtn.textContent = server.maintenance
+        ? "Выключить обслуживание"
+        : "Включить обслуживание";
+    }
+
+    const limBox = $("limits");
+    if (limBox) {
+      limBox.replaceChildren();
+      const limits = Array.isArray(server.limits) ? server.limits : [];
+      if (!limits.length) limBox.appendChild(el("div", "empty", "Пока не было."));
+      for (const l of limits) {
+        const row = el("div", "limit-row");
+        row.appendChild(el("span", "", l.at || ""));
+        row.appendChild(el("b", "", l.kind || ""));
+        row.appendChild(el("span", "", l.detail || ""));
+        limBox.appendChild(row);
+      }
+    }
 
     const box = $("tables");
     box.replaceChildren();
@@ -739,6 +798,12 @@
   $("login-btn").addEventListener("click", submitLogin);
   $("password").addEventListener("keydown", function (e) {
     if (e.key === "Enter") submitLogin();
+  });
+  $("maint").addEventListener("click", function () {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const btn = $("maint");
+    const next = !btn.classList.contains("on");
+    ws.send(JSON.stringify({t: "dashboard.maintenance", v: 1, id: 9100, d: {on: next}}));
   });
   $("logout").addEventListener("click", function () {
     sessionStorage.removeItem(PW_KEY);
