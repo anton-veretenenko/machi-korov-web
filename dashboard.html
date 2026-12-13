@@ -37,6 +37,7 @@
     margin-bottom: 18px;
   }
   h1 { margin: 0; font-size: 26px; letter-spacing: 1px; }
+  h1 .ver { color: var(--muted); font-size: 14px; letter-spacing: 0; margin-left: 6px; }
   h2 { margin: 0 0 10px; font-size: 16px; color: var(--orange); }
   .sub { color: var(--muted); font-size: 13px; }
   .pill {
@@ -212,7 +213,7 @@
 </head>
 <body>
 <header>
-  <h1>МАЧИ КОРОВ · СЕРВЕР</h1>
+  <h1>МАЧИ КОРОВ · СЕРВЕР <span id="ver" class="ver"></span></h1>
   <span id="conn" class="pill off">нет связи</span>
   <span id="updated" class="sub">—</span>
   <button id="logout" class="logout hidden">Выйти</button>
@@ -355,6 +356,9 @@
     const tables = Array.isArray(data.tables) ? data.tables : [];
     const journals = Array.isArray(data.journals) ? data.journals : [];
 
+    const ver = $("ver");
+    if (ver) ver.textContent = server.version ? "v" + server.version : "";
+
     $("stats").replaceChildren(
       stat(tables.length, "столов"),
       stat(server.playing || 0, "играют"),
@@ -364,7 +368,8 @@
       stat(stats.actions || 0, "действий"),
       stat(stats.games_finished || 0, "партий завершено"),
       stat(server.max_tables || 25, "лимит столов"),
-      stat(fmtUptime(server.uptime_s), "аптайм")
+      stat(fmtUptime(server.uptime_s), "аптайм"),
+      stat(server.version || "—", "версия сервера")
     );
 
     const box = $("tables");
