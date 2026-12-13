@@ -31,12 +31,12 @@
   }
   header {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 16px;
     flex-wrap: wrap;
     margin-bottom: 18px;
   }
-  h1 { margin: 0; font-size: 26px; letter-spacing: 1px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: 1px; line-height: 1.1; }
   h1 .ver { color: var(--muted); font-size: 14px; letter-spacing: 0; margin-left: 6px; }
   h2 { margin: 0 0 10px; font-size: 16px; color: var(--orange); }
   section + section { margin-top: 24px; }
@@ -225,7 +225,7 @@
 </head>
 <body>
 <header>
-  <h1>МАЧИ КОРОВ · СЕРВЕР <span id="ver" class="ver"></span></h1>
+  <h1>МАЧИ КОРОВ · СЕРВЕР</h1>
   <span id="conn" class="pill off">нет связи</span>
   <span id="updated" class="sub">—</span>
   <button id="maint" class="logout">Включить обслуживание</button>
@@ -390,9 +390,6 @@
     const stats = data.stats || {};
     const tables = Array.isArray(data.tables) ? data.tables : [];
     const journals = Array.isArray(data.journals) ? data.journals : [];
-
-    const ver = $("ver");
-    if (ver) ver.textContent = server.version ? "v" + server.version : "";
 
     $("stats").replaceChildren(
       clientStat(server.clients || 0, server.max_clients || 0),
