@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+	<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+	<title>Мачи Коров · тест сети</title>
+	<script src="https://telegram.org/js/telegram-web-app.js"></script>
+	<style>
+		:root {
+			--bg: #101c26;
+			--panel: #172a36;
+			--line: #2d4a5c;
+			--text: #f2f6f8;
+			--muted: #9db3c0;
+			--ok: #7ee08a;
+			--err: #ff7a6b;
+			--warn: #ffd166;
+			--wait: #7cc7ff;
+		}
+		* { box-sizing: border-box; }
+		html, body {
+			margin: 0;
+			padding: 0;
+			background: var(--bg);
+			color: var(--text);
+			font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+			font-size: 14px;
+			line-height: 1.4;
+			-webkit-text-size-adjust: 100%;
+		}
+		.wrap {
+			max-width: 860px;
+			margin: 0 auto;
+			padding: 12px 12px calc(20px + env(safe-area-inset-bottom, 0px));
+		}
+		h1 {
+			font-size: 17px;
+			margin: 4px 0 2px;
+			letter-spacing: 0.02em;
+		}
+		.sub { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+		.chips {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 6px;
+			margin-bottom: 10px;
+		}
+		.chip {
+			border: 2px solid var(--line);
+			border-radius: 8px;
+			padding: 7px 9px;
+			background: var(--panel);
+			font-size: 12px;
+			min-height: 42px;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+		}
+		.chip b { font-weight: 700; }
+		.chip .st { color: var(--muted); white-space: nowrap; }
+		.chip[data-state="run"] .st { color: var(--wait); }
+		.chip[data-state="ok"] { border-color: #3d7a4b; }
+		.chip[data-state="ok"] .st { color: var(--ok); }
+		.chip[data-state="fail"] { border-color: #8a3a33; }
+		.chip[data-state="fail"] .st { color: var(--err); }
+		.buttons {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 6px;
+			margin-bottom: 10px;
+		}
+		button {
+			appearance: none;
+			border: 2px solid #0b141b;
+			border-radius: 8px;
+			background: #2d566d;
+			color: #fff;
+			font: inherit;
+			font-weight: 700;
+			font-size: 12px;
+			min-height: 44px;
+			padding: 8px 6px;
+			touch-action: manipulation;
+		}
+		button:active { background: #3b6d89; }
+		button.primary { background: #e8791c; color: #17202a; }
+		button.primary:active { background: #ff9838; }
+		.env {
+			background: var(--panel);
+			border: 1px solid var(--line);
+			border-radius: 8px;
+			padding: 8px;
+			font-size: 11px;
+			color: var(--muted);
+			white-space: pre-wrap;
+			word-break: break-word;
+			margin-bottom: 10px;
+			user-select: text;
+		}
+		.log {
+			background: #0a141b;
+			border: 1px solid var(--line);
+			border-radius: 8px;
+			padding: 8px;
+			height: 52vh;
+			min-height: 240px;
+			overflow: auto;
+			font-size: 12px;
+			white-space: pre-wrap;
+			word-break: break-word;
+			user-select: text;
+			-webkit-overflow-scrolling: touch;
+		}
+		.ln { margin: 0 0 3px; }
+		.ln .t { color: #68808f; }
+		.ln.ok { color: var(--ok); }
+		.ln.err { color: var(--err); }
+		.ln.warn { color: var(--warn); }
+		.ln.info { color: #cfe2ee; }
+		.ln.net { color: #b8c7ff; }
+		.toast {
+			position: fixed;
+			left: 50%;
+			bottom: 18px;
+			transform: translateX(-50%);
+			background: #f2f6f8;
+			color: #101c26;
+			padding: 8px 14px;
+			border-radius: 8px;
+			font-weight: 700;
+			font-size: 12px;
+			opacity: 0;
+			pointer-events: none;
+			transition: opacity 0.15s linear;
+		}
+		.toast.show { opacity: 1; }
+	</style>
+</head>
+<body>
+<div class="wrap">
+	<h1>МАЧИ КОРОВ · тест сети</h1>
+	<div class="sub">net-test v2 · <span id="ver"></span></div>
+
+	<div class="chips">
+		<div class="chip" id="chip-fetch" data-state="idle">
+			<b>REST fetch</b><span class="st">—</span>
+		</div>
+		<div class="chip" id="chip-xhr" data-state="idle">
+			<b>REST XHR</b><span class="st">—</span>
+		</div>
+		<div class="chip" id="chip-burst" data-state="idle">
+			<b>REST ×5</b><span class="st">—</span>
+		</div>
+		<div class="chip" id="chip-ws" data-state="idle">
+			<b>WebSocket</b><span class="st">—</span>
+		</div>
+	</div>
+
+	<div class="buttons">
+		<button class="primary" id="btn-all">ПРОГНАТЬ ВСЁ</button>
+		<button id="btn-fetch">REST fetch</button>
+		<button id="btn-tables">REST tables</button>
+		<button id="btn-xhr">REST XHR</button>
+		<button id="btn-burst">REST ×5</button>
+		<button id="btn-ws">WS тест</button>
+		<button id="btn-ws2">WS новое соединение</button>
+		<button id="btn-ws-close">WS закрыть</button>
+		<button id="btn-copy">КОПИРОВАТЬ ЛОГ</button>
+		<button id="btn-clear">ОЧИСТИТЬ</button>
+	</div>
+
+	<div class="env" id="env">Собираем окружение…</div>
+	<div class="log" id="log"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+	'use strict';
+
+	var params = new URLSearchParams(window.location.search);
+	var API_BASE = (params.get('api') || 'https://api.veretenenko.ru').replace(/\/+$/, '');
+	var WS_URL = params.get('ws') || 'wss://api.veretenenko.ru/ws';
+	var TOKEN_KEY = 'mk_net_test_token';
+	var VERSION = '2';
+
+	var logEl = document.getElementById('log');
+	var envEl = document.getElementById('env');
+	var toastEl = document.getElementById('toast');
+	var logLines = [];
+	var ws = null;
+	var wsHelloAt = 0;
+	var wsPingSentAt = 0;
+
+	document.getElementById('ver').textContent = 'v' + VERSION;
+
+	function pad(n, w) { n = String(n); while (n.length < w) n = '0' + n; return n; }
+	function nowStamp() {
+		var d = new Date();
+		return pad(d.getHours(), 2) + ':' + pad(d.getMinutes(), 2) + ':' +
+			pad(d.getSeconds(), 2) + '.' + pad(d.getMilliseconds(), 3);
+	}
+	function log(kind, msg) {
+		var line = '[' + nowStamp() + '] ' + msg;
+		logLines.push(line);
+		var div = document.createElement('div');
+		div.className = 'ln ' + kind;
+		div.textContent = line;
+		logEl.appendChild(div);
+		logEl.scrollTop = logEl.scrollHeight;
+	}
+	function toast(text) {
+		toastEl.textContent = text;
+		toastEl.classList.add('show');
+		setTimeout(function () { toastEl.classList.remove('show'); }, 1200);
+	}
+	function setChip(id, state, text) {
+		var el = document.getElementById('chip-' + id);
+		if (!el) return;
+		el.setAttribute('data-state', state);
+		var st = el.querySelector('.st');
+		if (st) st.textContent = text;
+	}
+	function getToken() {
+		var t = '';
+		try { t = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) {}
+		if (!t) {
+			t = 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+			try { localStorage.setItem(TOKEN_KEY, t); } catch (e) {}
+		}
+		return t;
+	}
+	function short(text, n) {
+		text = String(text == null ? '' : text);
+		if (text.length <= n) return text;
+		return text.slice(0, n) + '…(+' + (text.length - n) + ')';
+	}
+	function errorName(e) {
+		if (!e) return 'unknown';
+		var name = e.name ? String(e.name) : 'Error';
+		var msg = e.message ? String(e.message) : String(e);
+		return name + ': ' + msg;
+	}
+
+	// ------------------------------------------------------------ окружение
+	var tg = null;
+	try { tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null; } catch (e) {}
+	if (tg) {
+		try {
+			var platform = String(tg.platform || 'unknown').toLowerCase();
+			var mobile = platform === 'ios' || platform === 'android';
+			tg.ready();
+			if (mobile && tg.expand) tg.expand();
+			if (mobile && tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+		} catch (e) {}
+	}
+	function renderEnv() {
+		var lines = [];
+		lines.push('page: ' + location.origin + location.pathname + location.search);
+		lines.push('API: ' + API_BASE + '   WS: ' + WS_URL);
+		lines.push('token: ' + getToken());
+		lines.push('online: ' + navigator.onLine + ' · viewport: ' + window.innerWidth + 'x' + window.innerHeight +
+			' · dpr: ' + (window.devicePixelRatio || 1));
+		if (tg) {
+			var user = null;
+			try { user = tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null; } catch (e) {}
+			lines.push('Telegram: platform=' + tg.platform + ' version=' + tg.version +
+				' fullscreen=' + !!tg.isFullscreen + ' user_id=' + (user && user.id ? user.id : 0));
+			lines.push('safeArea=' + JSON.stringify(tg.safeAreaInset || null) +
+				' contentSafe=' + JSON.stringify(tg.contentSafeAreaInset || null));
+		} else {
+			lines.push('Telegram: SDK нет (обычный браузер / WebView)');
+		}
+		lines.push('UA: ' + navigator.userAgent);
+		envEl.textContent = lines.join('\n');
+	}
+	renderEnv();
+	if (tg) {
+		try {
+			tg.onEvent('viewportChanged', renderEnv);
+			tg.onEvent('safeAreaChanged', renderEnv);
+			tg.onEvent('fullscreenChanged', renderEnv);
+		} catch (e) {}
+	}
+
+	// ------------------------------------------------------------ REST
+	function helloBody(tag) {
+		var user = null;
+		try { user = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null; } catch (e) {}
+		return {
+			token: getToken(),
+			name: 'Тест ' + (tag || 'REST'),
+			user_id: user && user.id ? Number(user.id) : 0,
+			username: user && user.username ? String(user.username) : '',
+			client_version: 'net-test-' + VERSION
+		};
+	}
+	function parseBody(text) {
+		try { return JSON.parse(text); } catch (e) { return null; }
+	}
+
+	function restFetch(endpoint, body, label) {
+		var url = API_BASE + '/api/' + endpoint;
+		var t0 = performance.now();
+		log('info', '[' + label + '] fetch POST ' + url + ' body=' + short(JSON.stringify(body), 180));
+		return fetch(url, {
+			method: 'POST',
+			mode: 'cors',
+			cache: 'no-store',
+			headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+			body: JSON.stringify(body)
+		}).then(function (res) {
+			return res.text().then(function (text) {
+				var ms = Math.round(performance.now() - t0);
+				var parsed = parseBody(text);
+				var ok = res.status === 200 && parsed && parsed.ok === true;
+				log(ok ? 'ok' : 'err', '[' + label + '] fetch HTTP ' + res.status + ' за ' + ms +
+					' мс type=' + res.type + ' len=' + text.length + ' body=' + short(text, 220));
+				return { ok: ok, status: res.status, ms: ms, text: text, parsed: parsed };
+			});
+		}).catch(function (e) {
+			var ms = Math.round(performance.now() - t0);
+			log('err', '[' + label + '] fetch ОШИБКА за ' + ms + ' мс: ' + errorName(e));
+			return { ok: false, error: errorName(e), ms: ms };
+		});
+	}
+
+	function restXhr(endpoint, body, label) {
+		var url = API_BASE + '/api/' + endpoint;
+		var t0 = performance.now();
+		log('info', '[' + label + '] XHR POST ' + url);
+		return new Promise(function (resolve) {
+			var xhr = new XMLHttpRequest();
+			var finished = false;
+			function finish(result) {
+				if (finished) return;
+				finished = true;
+				resolve(result);
+			}
+			xhr.open('POST', url, true);
+			xhr.timeout = 15000;
+			xhr.setRequestHeader('Content-Type', 'text/plain; charset=utf-8');
+			xhr.onload = function () {
+				var ms = Math.round(performance.now() - t0);
+				var parsed = parseBody(xhr.responseText);
+				var ok = xhr.status === 200 && parsed && parsed.ok === true;
+				log(ok ? 'ok' : 'err', '[' + label + '] XHR HTTP ' + xhr.status + ' за ' + ms +
+					' мс len=' + xhr.responseText.length + ' body=' + short(xhr.responseText, 220));
+				finish({ ok: ok, status: xhr.status, ms: ms, text: xhr.responseText, parsed: parsed });
+			};
+			xhr.onerror = function () {
+				var ms = Math.round(performance.now() - t0);
+				log('err', '[' + label + '] XHR ОШИБКА (сеть/CORS) за ' + ms + ' мс');
+				finish({ ok: false, error: 'xhr error', ms: ms });
+			};
+			xhr.ontimeout = function () {
+				var ms = Math.round(performance.now() - t0);
+				log('err', '[' + label + '] XHR ТАЙМАУТ за ' + ms + ' мс');
+				finish({ ok: false, error: 'timeout', ms: ms });
+			};
+			xhr.onabort = function () {
+				log('warn', '[' + label + '] XHR прерван');
+				finish({ ok: false, error: 'abort' });
+			};
+			try {
+				xhr.send(JSON.stringify(body));
+			} catch (e) {
+				log('err', '[' + label + '] XHR исключение: ' + errorName(e));
+				finish({ ok: false, error: errorName(e) });
+			}
+		});
+	}
+
+	function runFetchHello() {
+		setChip('fetch', 'run', 'идёт…');
+		return restFetch('hello', helloBody('fetch'), 'fetch').then(function (r) {
+			setChip('fetch', r.ok ? 'ok' : 'fail', r.ok ? (r.ms + ' мс') : 'ошибка');
+			return r;
+		});
+	}
+	function runTables() {
+		setChip('fetch', 'run', 'tables…');
+		return restFetch('tables', { token: getToken() }, 'tables').then(function (r) {
+			setChip('fetch', r.ok ? 'ok' : 'fail', r.ok ? (r.ms + ' мс') : 'ошибка');
+			return r;
+		});
+	}
+	function runXhr() {
+		setChip('xhr', 'run', 'идёт…');
+		return restXhr('hello', helloBody('xhr'), 'xhr').then(function (r) {
+			setChip('xhr', r.ok ? 'ok' : 'fail', r.ok ? (r.ms + ' мс') : 'ошибка');
+			return r;
+		});
+	}
+	function runBurst() {
+		setChip('burst', 'run', '0/5');
+		var total = 5, okCount = 0, times = [];
+		var chain = Promise.resolve();
+		for (var i = 1; i <= total; i++) {
+			(function (n) {
+				chain = chain.then(function () {
+					return restFetch('hello', helloBody('burst-' + n), 'burst ' + n + '/' + total).then(function (r) {
+						if (r && r.ok) { okCount++; if (typeof r.ms === 'number') times.push(r.ms); }
+						setChip('burst', 'run', (n - 1) + '/5');
+					});
+				});
+			})(i);
+		}
+		return chain.then(function () {
+			var okAll = okCount === total;
+			var avg = times.length ? Math.round(times.reduce(function (a, b) { return a + b; }, 0) / times.length) : 0;
+			log(okAll ? 'ok' : 'err', '[burst] итог ' + okCount + '/' + total + ' · среднее ' + avg + ' мс (min ' +
+				(times.length ? Math.min.apply(null, times) : '-') + ', max ' +
+				(times.length ? Math.max.apply(null, times) : '-') + ')');
+			setChip('burst', okAll ? 'ok' : 'fail', okCount + '/5 · ' + avg + ' мс');
+			return okAll;
+		});
+	}
+
+	// ------------------------------------------------------------ WebSocket
+	function wsSend(type, data, id) {
+		var msg = { t: type, v: 1, d: data || {} };
+		if (id) msg.id = id;
+		var text = JSON.stringify(msg);
+		log('net', 'WS → ' + short(text, 240));
+		try {
+			ws.send(text);
+			return true;
+		} catch (e) {
+			log('err', 'WS send исключение: ' + errorName(e));
+			return false;
+		}
+	}
+
+	function wsConnectTest() {
+		setChip('ws', 'run', 'connect…');
+		if (ws) {
+			try {
+				ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+				ws.close();
+			} catch (e) {}
+			ws = null;
+		}
+		var t0 = performance.now();
+		log('info', 'WS new WebSocket(' + WS_URL + ')');
+		try {
+			ws = new WebSocket(WS_URL);
+		} catch (e) {
+			log('err', 'WS конструктор исключение: ' + errorName(e));
+			setChip('ws', 'fail', 'constructor');
+			return;
+		}
+		var opened = false;
+		var gotHello = false;
+		var timer = setTimeout(function () {
+			if (ws && ws.readyState === WebSocket.CONNECTING) {
+				log('err', 'WS ТАЙМАУТ 8 с: соединение всё ещё CONNECTING (readyState=' + ws.readyState + ')');
+				setChip('ws', 'fail', 'timeout connect');
+				try { ws.close(); } catch (e) {}
+			} else if (ws && ws.readyState === WebSocket.OPEN && !gotHello) {
+				log('err', 'WS ТАЙМАУТ 8 с: открыт, но hello.ok не пришёл');
+				setChip('ws', 'fail', 'no hello.ok');
+			}
+		}, 8000);
+
+		ws.onopen = function () {
+			opened = true;
+			var ms = Math.round(performance.now() - t0);
+			log('ok', 'WS onopen за ' + ms + ' мс (readyState=' + ws.readyState + ')');
+			wsHelloAt = performance.now();
+			setChip('ws', 'run', 'hello…');
+			var body = helloBody('ws');
+			wsSend('hello', {
+				token: body.token,
+				name: body.name,
+				user_id: body.user_id,
+				username: body.username,
+				client_version: body.client_version
+			}, 1);
+		};
+		ws.onmessage = function (ev) {
+			var text = String(ev.data);
+			log('net', 'WS ← ' + short(text, 300));
+			var msg = parseBody(text);
+			if (!msg) return;
+			if (msg.t === 'hello.ok') {
+				gotHello = true;
+				clearTimeout(timer);
+				var ms = Math.round(performance.now() - wsHelloAt);
+				log('ok', 'WS hello.ok за ' + ms + ' мс');
+				setChip('ws', 'ok', 'hello ' + ms + ' мс');
+				wsSend('tables.list', {}, 2);
+				wsPingSentAt = performance.now();
+				wsSend('ping', { at: Date.now() }, 3);
+			} else if (msg.t === 'pong') {
+				var pms = Math.round(performance.now() - wsPingSentAt);
+				log('ok', 'WS pong за ' + pms + ' мс');
+				setChip('ws', 'ok', 'pong ' + pms + ' мс');
+			} else if (msg.t === 'tables') {
+				var count = msg.d && msg.d.tables ? msg.d.tables.length : 0;
+				log('ok', 'WS tables: ' + count + ' шт.');
+			} else if (msg.t === 'error' || msg.t === 'table.error' || msg.t === 'action.error') {
+				log('err', 'WS ошибка: ' + short(text, 240));
+			}
+		};
+		ws.onerror = function () {
+			log('err', 'WS onerror (readyState=' + (ws ? ws.readyState : '?') + ')');
+			if (!gotHello) setChip('ws', 'fail', 'onerror');
+		};
+		ws.onclose = function (ev) {
+			clearTimeout(timer);
+			log('warn', 'WS onclose code=' + ev.code + ' reason="' + (ev.reason || '') +
+				'" wasClean=' + ev.wasClean + ' opened=' + opened + ' gotHello=' + gotHello);
+			if (!gotHello) setChip('ws', 'fail', 'close ' + ev.code);
+		};
+	}
+
+	function wsClose() {
+		if (!ws) { log('warn', 'WS закрывать нечего'); return; }
+		try { ws.close(1000, 'test done'); } catch (e) { log('err', 'WS close: ' + errorName(e)); }
+	}
+
+	// ------------------------------------------------------------ UI
+	async function runAll() {
+		log('info', '=== запуск всех тестов ===');
+		await runFetchHello();
+		await runTables();
+		await runXhr();
+		await runBurst();
+		wsConnectTest();
+	}
+
+	document.getElementById('btn-all').addEventListener('click', runAll);
+	document.getElementById('btn-fetch').addEventListener('click', runFetchHello);
+	document.getElementById('btn-tables').addEventListener('click', runTables);
+	document.getElementById('btn-xhr').addEventListener('click', runXhr);
+	document.getElementById('btn-burst').addEventListener('click', runBurst);
+	document.getElementById('btn-ws').addEventListener('click', wsConnectTest);
+	document.getElementById('btn-ws2').addEventListener('click', function () {
+		if (ws) { try { ws.close(1000, 'reconnect'); } catch (e) {} }
+		setTimeout(wsConnectTest, 150);
+	});
+	document.getElementById('btn-ws-close').addEventListener('click', wsClose);
+	document.getElementById('btn-clear').addEventListener('click', function () {
+		logEl.innerHTML = '';
+		logLines = [];
+	});
+	document.getElementById('btn-copy').addEventListener('click', async function () {
+		var text = logLines.join('\n');
+		var ok = false;
+		try {
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				await navigator.clipboard.writeText(text);
+				ok = true;
+			}
+		} catch (e) {}
+		if (!ok) {
+			try {
+				var ta = document.createElement('textarea');
+				ta.value = text;
+				ta.style.position = 'fixed';
+				ta.style.left = '-9999px';
+				document.body.appendChild(ta);
+				ta.select();
+				ok = document.execCommand('copy');
+				document.body.removeChild(ta);
+			} catch (e) {}
+		}
+		toast(ok ? 'Лог скопирован' : 'Не удалось скопировать — выдели лог вручную');
+	});
+
+	window.addEventListener('error', function (e) {
+		log('err', 'window.error: ' + (e.message || e.error || 'unknown'));
+	});
+	window.addEventListener('unhandledrejection', function (e) {
+		log('err', 'unhandledrejection: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+	});
+	window.addEventListener('online', function () { log('info', 'online'); renderEnv(); });
+	window.addEventListener('offline', function () { log('warn', 'offline'); renderEnv(); });
+
+	log('info', 'Страница теста загружена. API=' + API_BASE + ' WS=' + WS_URL);
+	// Автозапуск после готовности Telegram WebApp.
+	setTimeout(function () { runAll(); }, 500);
+})();
+</script>
+</body>
+</html>
