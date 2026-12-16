@@ -3,6 +3,8 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover, interactive-widget=overlays-content">
+		<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+		<meta http-equiv="Pragma" content="no-cache">
 		<title>Мачи Коров</title>
 		<style>
 html, body, #canvas {
@@ -341,7 +343,7 @@ body {
 				<img id="status-splash" class="show-image--true fullsize--true use-filter--false" src="index.png" alt="">
 				<progress id="status-progress"></progress>
 				<div id="status-caption">УВЕЛИЧИВАЕМ НАДОИ</div>
-				<div id="status-version">v0.3.7</div>
+				<div id="status-version">v0.3.8</div>
 				<div id="status-notice"></div>
 			</div>
 		</div>
@@ -434,7 +436,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index-0.3.7","experimentalVK":false,"fileSizes":{"index-0.3.7.pck":19336268,"index-0.3.7.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index-0.3.8","experimentalVK":false,"fileSizes":{"index-0.3.8.pck":19336124,"index-0.3.8.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 
 // На телефоне (экран выше 9:16) игра растягивается на весь экран — полосы не нужны.
@@ -640,8 +642,18 @@ try {
 		try {
 			const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 			if (tg) {
+				const platform = String(tg.platform || 'unknown').toLowerCase();
+				const mobile = platform === 'ios' || platform === 'android';
 				tg.ready();
-				tg.expand();
+				if (mobile) {
+					// На телефоне разворачиваем на весь экран.
+					tg.expand();
+				} else if (tg.exitFullscreen) {
+					// Десктоп: оставляем обычное окно Telegram с ресайзом.
+					try {
+						if (tg.isFullscreen) tg.exitFullscreen();
+					} catch (e) { /* старый клиент */ }
+				}
 				// сколько сверху занимает шапка Telegram + статус-бар
 				try {
 					const readSafe = function () {
@@ -664,11 +676,11 @@ try {
 						tg.onEvent('safeAreaChanged', readSafe);
 					}
 				} catch (e) { /* старый клиент */ }
-				// Bot API 8.0+: настоящий фуллскрин без шапки Telegram
-				if (tg.requestFullscreen && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) {
+				// Bot API 8.0+: полноэкранный режим только на мобильных.
+				if (mobile && tg.requestFullscreen && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) {
 					try { tg.requestFullscreen(); } catch (e) { /* старый клиент */ }
 				}
-				if (tg.disableVerticalSwipes) { try { tg.disableVerticalSwipes(); } catch (e) {} }
+				if (mobile && tg.disableVerticalSwipes) { try { tg.disableVerticalSwipes(); } catch (e) {} }
 			}
 		} catch (e) { /* не в Telegram — идём как в обычном браузере */ }
 
