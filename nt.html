@@ -34,11 +34,7 @@
 			margin: 0 auto;
 			padding: 12px 12px calc(20px + env(safe-area-inset-bottom, 0px));
 		}
-		h1 {
-			font-size: 17px;
-			margin: 4px 0 2px;
-			letter-spacing: 0.02em;
-		}
+		h1 { font-size: 17px; margin: 4px 0 2px; letter-spacing: 0.02em; }
 		.sub { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
 		.chips {
 			display: grid;
@@ -49,14 +45,14 @@
 		.chip {
 			border: 2px solid var(--line);
 			border-radius: 8px;
-			padding: 7px 9px;
+			padding: 6px 8px;
 			background: var(--panel);
-			font-size: 12px;
-			min-height: 42px;
+			font-size: 11px;
+			min-height: 40px;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 8px;
+			gap: 6px;
 		}
 		.chip b { font-weight: 700; }
 		.chip .st { color: var(--muted); white-space: nowrap; }
@@ -80,8 +76,8 @@
 			font: inherit;
 			font-weight: 700;
 			font-size: 12px;
-			min-height: 44px;
-			padding: 8px 6px;
+			min-height: 42px;
+			padding: 7px 6px;
 			touch-action: manipulation;
 		}
 		button:active { background: #3b6d89; }
@@ -104,8 +100,8 @@
 			border: 1px solid var(--line);
 			border-radius: 8px;
 			padding: 8px;
-			height: 52vh;
-			min-height: 240px;
+			height: 48vh;
+			min-height: 220px;
 			overflow: auto;
 			font-size: 12px;
 			white-space: pre-wrap;
@@ -141,25 +137,22 @@
 <body>
 <div class="wrap">
 	<h1>МАЧИ КОРОВ · тест сети</h1>
-	<div class="sub">net-test v2 · <span id="ver"></span></div>
+	<div class="sub">net-test v3 · <span id="ver"></span></div>
 
 	<div class="chips">
-		<div class="chip" id="chip-fetch" data-state="idle">
-			<b>REST fetch</b><span class="st">—</span>
-		</div>
-		<div class="chip" id="chip-xhr" data-state="idle">
-			<b>REST XHR</b><span class="st">—</span>
-		</div>
-		<div class="chip" id="chip-burst" data-state="idle">
-			<b>REST ×5</b><span class="st">—</span>
-		</div>
-		<div class="chip" id="chip-ws" data-state="idle">
-			<b>WebSocket</b><span class="st">—</span>
-		</div>
+		<div class="chip" id="chip-same" data-state="idle"><b>Same-origin GET</b><span class="st">—</span></div>
+		<div class="chip" id="chip-get" data-state="idle"><b>API GET</b><span class="st">—</span></div>
+		<div class="chip" id="chip-nocors" data-state="idle"><b>API POST no-cors</b><span class="st">—</span></div>
+		<div class="chip" id="chip-fetch" data-state="idle"><b>REST fetch</b><span class="st">—</span></div>
+		<div class="chip" id="chip-xhr" data-state="idle"><b>REST XHR</b><span class="st">—</span></div>
+		<div class="chip" id="chip-burst" data-state="idle"><b>REST ×5</b><span class="st">—</span></div>
+		<div class="chip" id="chip-ws" data-state="idle"><b>WebSocket</b><span class="st">—</span></div>
+		<div class="chip" id="chip-err" data-state="idle"><b>Ошибки JS</b><span class="st">0</span></div>
 	</div>
 
 	<div class="buttons">
 		<button class="primary" id="btn-all">ПРОГНАТЬ ВСЁ</button>
+		<button id="btn-diag">Диагностика</button>
 		<button id="btn-fetch">REST fetch</button>
 		<button id="btn-tables">REST tables</button>
 		<button id="btn-xhr">REST XHR</button>
@@ -184,7 +177,8 @@
 	var API_BASE = (params.get('api') || 'https://api.veretenenko.ru').replace(/\/+$/, '');
 	var WS_URL = params.get('ws') || 'wss://api.veretenenko.ru/ws';
 	var TOKEN_KEY = 'mk_net_test_token';
-	var VERSION = '2';
+	var VERSION = '3';
+	var REQ_TIMEOUT_MS = 7000;
 
 	var logEl = document.getElementById('log');
 	var envEl = document.getElementById('env');
@@ -193,6 +187,8 @@
 	var ws = null;
 	var wsHelloAt = 0;
 	var wsPingSentAt = 0;
+	var jsErrors = 0;
+	var runSeq = 0;
 
 	document.getElementById('ver').textContent = 'v' + VERSION;
 
@@ -243,6 +239,9 @@
 		var msg = e.message ? String(e.message) : String(e);
 		return name + ': ' + msg;
 	}
+	function parseBody(text) {
+		try { return JSON.parse(text); } catch (e) { return null; }
+	}
 
 	// ------------------------------------------------------------ окружение
 	var tg = null;
@@ -262,7 +261,8 @@
 		lines.push('API: ' + API_BASE + '   WS: ' + WS_URL);
 		lines.push('token: ' + getToken());
 		lines.push('online: ' + navigator.onLine + ' · viewport: ' + window.innerWidth + 'x' + window.innerHeight +
-			' · dpr: ' + (window.devicePixelRatio || 1));
+			' · dpr: ' + (window.devicePixelRatio || 1) + ' · secure: ' + !!window.isSecureContext);
+		lines.push('fetch: ' + short(String(window.fetch).slice(0, 120), 120));
 		if (tg) {
 			var user = null;
 			try { user = tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null; } catch (e) {}
@@ -285,7 +285,7 @@
 		} catch (e) {}
 	}
 
-	// ------------------------------------------------------------ REST
+	// ------------------------------------------------------------ helpers
 	function helloBody(tag) {
 		var user = null;
 		try { user = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null; } catch (e) {}
@@ -297,33 +297,58 @@
 			client_version: 'net-test-' + VERSION
 		};
 	}
-	function parseBody(text) {
-		try { return JSON.parse(text); } catch (e) { return null; }
+
+	function fetchTimed(url, options, timeoutMs) {
+		var t0 = performance.now();
+		var ctrl = null;
+		var timer = null;
+		var timeoutResolve = null;
+		var timeoutPromise = new Promise(function (resolve) { timeoutResolve = resolve; });
+		if (typeof AbortController !== 'undefined') {
+			ctrl = new AbortController();
+			options = Object.assign({}, options, { signal: ctrl.signal });
+		}
+		timer = setTimeout(function () {
+			try { if (ctrl) ctrl.abort(); } catch (e) {}
+			if (timeoutResolve) timeoutResolve({ timeout: true, ms: Math.round(performance.now() - t0) });
+		}, timeoutMs);
+		var fetchPromise = fetch(url, options).then(function (res) {
+			return res.text().then(function (text) { return { res: res, text: text }; });
+		}).catch(function (e) {
+			return { error: e, ms: Math.round(performance.now() - t0) };
+		});
+		return Promise.race([fetchPromise, timeoutPromise]).then(function (r) {
+			clearTimeout(timer);
+			if (!r.timeout && !r.error) r.ms = Math.round(performance.now() - t0);
+			return r;
+		});
 	}
 
 	function restFetch(endpoint, body, label) {
 		var url = API_BASE + '/api/' + endpoint;
-		var t0 = performance.now();
 		log('info', '[' + label + '] fetch POST ' + url + ' body=' + short(JSON.stringify(body), 180));
-		return fetch(url, {
+		return fetchTimed(url, {
 			method: 'POST',
 			mode: 'cors',
 			cache: 'no-store',
 			headers: { 'Content-Type': 'text/plain; charset=utf-8' },
 			body: JSON.stringify(body)
-		}).then(function (res) {
-			return res.text().then(function (text) {
-				var ms = Math.round(performance.now() - t0);
-				var parsed = parseBody(text);
-				var ok = res.status === 200 && parsed && parsed.ok === true;
-				log(ok ? 'ok' : 'err', '[' + label + '] fetch HTTP ' + res.status + ' за ' + ms +
-					' мс type=' + res.type + ' len=' + text.length + ' body=' + short(text, 220));
-				return { ok: ok, status: res.status, ms: ms, text: text, parsed: parsed };
-			});
-		}).catch(function (e) {
-			var ms = Math.round(performance.now() - t0);
-			log('err', '[' + label + '] fetch ОШИБКА за ' + ms + ' мс: ' + errorName(e));
-			return { ok: false, error: errorName(e), ms: ms };
+		}, REQ_TIMEOUT_MS).then(function (r) {
+			if (r.timeout) {
+				log('err', '[' + label + '] fetch ТАЙМАУТ ' + REQ_TIMEOUT_MS + ' мс — ответ не пришёл');
+				return { ok: false, timeout: true, ms: REQ_TIMEOUT_MS };
+			}
+			if (r.error) {
+				log('err', '[' + label + '] fetch ОШИБКА за ' + r.ms + ' мс: ' + errorName(r.error));
+				return { ok: false, error: errorName(r.error), ms: r.ms };
+			}
+			var res = r.res;
+			var text = r.text;
+			var parsed = parseBody(text);
+			var ok = res.status === 200 && parsed && parsed.ok === true;
+			log(ok ? 'ok' : 'err', '[' + label + '] fetch HTTP ' + res.status + ' за ' + r.ms +
+				' мс type=' + res.type + ' len=' + text.length + ' body=' + short(text, 220));
+			return { ok: ok, status: res.status, ms: r.ms, text: text, parsed: parsed };
 		});
 	}
 
@@ -334,13 +359,20 @@
 		return new Promise(function (resolve) {
 			var xhr = new XMLHttpRequest();
 			var finished = false;
+			var timer = setTimeout(function () {
+				if (finished) return;
+				log('err', '[' + label + '] XHR ТАЙМАУТ ' + REQ_TIMEOUT_MS + ' мс (свой таймер)');
+				try { xhr.abort(); } catch (e) {}
+				finish({ ok: false, timeout: true, ms: Math.round(performance.now() - t0) });
+			}, REQ_TIMEOUT_MS + 200);
 			function finish(result) {
 				if (finished) return;
 				finished = true;
+				clearTimeout(timer);
 				resolve(result);
 			}
 			xhr.open('POST', url, true);
-			xhr.timeout = 15000;
+			xhr.timeout = REQ_TIMEOUT_MS;
 			xhr.setRequestHeader('Content-Type', 'text/plain; charset=utf-8');
 			xhr.onload = function () {
 				var ms = Math.round(performance.now() - t0);
@@ -358,9 +390,10 @@
 			xhr.ontimeout = function () {
 				var ms = Math.round(performance.now() - t0);
 				log('err', '[' + label + '] XHR ТАЙМАУТ за ' + ms + ' мс');
-				finish({ ok: false, error: 'timeout', ms: ms });
+				finish({ ok: false, timeout: true, ms: ms });
 			};
 			xhr.onabort = function () {
+				if (finished) return;
 				log('warn', '[' + label + '] XHR прерван');
 				finish({ ok: false, error: 'abort' });
 			};
@@ -373,24 +406,98 @@
 		});
 	}
 
+	// ------------------------------------------------------------ diagnostics
+	function testSameOrigin() {
+		var url = location.pathname + '?probe=' + Date.now();
+		log('info', '[same] fetch GET ' + url);
+		setChip('same', 'run', 'идёт…');
+		return fetchTimed(url, { method: 'GET', cache: 'no-store' }, REQ_TIMEOUT_MS).then(function (r) {
+			if (r.timeout) {
+				log('err', '[same] ТАЙМАУТ ' + REQ_TIMEOUT_MS + ' мс — тот же origin не ответил');
+				setChip('same', 'fail', 'таймаут');
+				return false;
+			}
+			if (r.error) {
+				log('err', '[same] ОШИБКА за ' + r.ms + ' мс: ' + errorName(r.error));
+				setChip('same', 'fail', 'ошибка');
+				return false;
+			}
+			var ok = r.res.status === 200;
+			log(ok ? 'ok' : 'err', '[same] HTTP ' + r.res.status + ' за ' + r.ms + ' мс len=' + r.text.length);
+			setChip('same', ok ? 'ok' : 'fail', ok ? (r.ms + ' мс') : ('HTTP ' + r.res.status));
+			return ok;
+		});
+	}
+
+	function testApiGet() {
+		var url = API_BASE + '/api/hello';
+		log('info', '[get] fetch GET ' + url);
+		setChip('get', 'run', 'идёт…');
+		return fetchTimed(url, { method: 'GET', mode: 'cors', cache: 'no-store' }, REQ_TIMEOUT_MS).then(function (r) {
+			if (r.timeout) {
+				log('err', '[get] ТАЙМАУТ ' + REQ_TIMEOUT_MS + ' мс — GET не ответил');
+				setChip('get', 'fail', 'таймаут');
+				return false;
+			}
+			if (r.error) {
+				log('err', '[get] ОШИБКА за ' + r.ms + ' мс: ' + errorName(r.error));
+				setChip('get', 'fail', 'ошибка');
+				return false;
+			}
+			var ok = r.res.status === 405 || r.res.status === 200;
+			log(ok ? 'ok' : 'warn', '[get] HTTP ' + r.res.status + ' за ' + r.ms + ' мс body=' + short(r.text, 160));
+			setChip('get', ok ? 'ok' : 'fail', r.res.status + ' · ' + r.ms + ' мс');
+			return ok;
+		});
+	}
+
+	function testNoCorsPost() {
+		var url = API_BASE + '/api/hello';
+		log('info', '[no-cors] fetch POST mode=no-cors ' + url);
+		setChip('nocors', 'run', 'идёт…');
+		return fetchTimed(url, {
+			method: 'POST',
+			mode: 'no-cors',
+			cache: 'no-store',
+			headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+			body: JSON.stringify(helloBody('no-cors'))
+		}, REQ_TIMEOUT_MS).then(function (r) {
+			if (r.timeout) {
+				log('err', '[no-cors] ТАЙМАУТ ' + REQ_TIMEOUT_MS + ' мс — даже opaque-ответ не пришёл');
+				setChip('nocors', 'fail', 'таймаут');
+				return false;
+			}
+			if (r.error) {
+				log('err', '[no-cors] ОШИБКА за ' + r.ms + ' мс: ' + errorName(r.error));
+				setChip('nocors', 'fail', 'ошибка');
+				return false;
+			}
+			log('ok', '[no-cors] ответ получен за ' + r.ms + ' мс: status=' + r.res.status +
+				' type=' + r.res.type + ' opaque=' + (r.res.type === 'opaque'));
+			setChip('nocors', 'ok', r.ms + ' мс');
+			return true;
+		});
+	}
+
 	function runFetchHello() {
 		setChip('fetch', 'run', 'идёт…');
 		return restFetch('hello', helloBody('fetch'), 'fetch').then(function (r) {
-			setChip('fetch', r.ok ? 'ok' : 'fail', r.ok ? (r.ms + ' мс') : 'ошибка');
+			setChip('fetch', r.ok ? 'ok' : (r.timeout ? 'fail' : 'fail'),
+				r.ok ? (r.ms + ' мс') : (r.timeout ? 'таймаут' : 'ошибка'));
 			return r;
 		});
 	}
 	function runTables() {
-		setChip('fetch', 'run', 'tables…');
+		log('info', '[tables] запрос таблиц');
 		return restFetch('tables', { token: getToken() }, 'tables').then(function (r) {
-			setChip('fetch', r.ok ? 'ok' : 'fail', r.ok ? (r.ms + ' мс') : 'ошибка');
 			return r;
 		});
 	}
 	function runXhr() {
 		setChip('xhr', 'run', 'идёт…');
 		return restXhr('hello', helloBody('xhr'), 'xhr').then(function (r) {
-			setChip('xhr', r.ok ? 'ok' : 'fail', r.ok ? (r.ms + ' мс') : 'ошибка');
+			setChip('xhr', r.ok ? 'ok' : 'fail',
+				r.ok ? (r.ms + ' мс') : (r.timeout ? 'таймаут' : 'ошибка'));
 			return r;
 		});
 	}
@@ -414,7 +521,7 @@
 			log(okAll ? 'ok' : 'err', '[burst] итог ' + okCount + '/' + total + ' · среднее ' + avg + ' мс (min ' +
 				(times.length ? Math.min.apply(null, times) : '-') + ', max ' +
 				(times.length ? Math.max.apply(null, times) : '-') + ')');
-			setChip('burst', okAll ? 'ok' : 'fail', okCount + '/5 · ' + avg + ' мс');
+			setChip('burst', okAll ? 'ok' : 'fail', okCount + '/5');
 			return okAll;
 		});
 	}
@@ -523,16 +630,34 @@
 	}
 
 	// ------------------------------------------------------------ UI
-	async function runAll() {
-		log('info', '=== запуск всех тестов ===');
-		await runFetchHello();
-		await runTables();
-		await runXhr();
-		await runBurst();
+	function runAll() {
+		runSeq++;
+		var seq = runSeq;
+		log('info', '=== запуск всех тестов #' + seq + ' (параллельно, таймаут ' + REQ_TIMEOUT_MS + ' мс) ===');
+		testSameOrigin();
+		testApiGet();
+		testNoCorsPost();
+		runFetchHello();
+		runTables();
+		runXhr();
+		runBurst();
 		wsConnectTest();
 	}
 
+	function runDiag() {
+		log('info', '=== диагностика ===');
+		log('info', 'page origin=' + location.origin + ' api=' + API_BASE + ' sameOrigin=' +
+			(location.origin === API_BASE));
+		log('info', 'location.href=' + location.href);
+		renderEnv();
+		log('info', 'env text: ' + envEl.textContent.replace(/\n/g, ' | '));
+		testSameOrigin();
+		testApiGet();
+		testNoCorsPost();
+	}
+
 	document.getElementById('btn-all').addEventListener('click', runAll);
+	document.getElementById('btn-diag').addEventListener('click', runDiag);
 	document.getElementById('btn-fetch').addEventListener('click', runFetchHello);
 	document.getElementById('btn-tables').addEventListener('click', runTables);
 	document.getElementById('btn-xhr').addEventListener('click', runXhr);
@@ -572,16 +697,19 @@
 	});
 
 	window.addEventListener('error', function (e) {
+		jsErrors++;
+		setChip('err', 'fail', String(jsErrors));
 		log('err', 'window.error: ' + (e.message || e.error || 'unknown'));
 	});
 	window.addEventListener('unhandledrejection', function (e) {
+		jsErrors++;
+		setChip('err', 'fail', String(jsErrors));
 		log('err', 'unhandledrejection: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
 	});
 	window.addEventListener('online', function () { log('info', 'online'); renderEnv(); });
 	window.addEventListener('offline', function () { log('warn', 'offline'); renderEnv(); });
 
-	log('info', 'Страница теста загружена. API=' + API_BASE + ' WS=' + WS_URL);
-	// Автозапуск после готовности Telegram WebApp.
+	log('info', 'Страница теста v' + VERSION + ' загружена. API=' + API_BASE + ' WS=' + WS_URL);
 	setTimeout(function () { runAll(); }, 500);
 })();
 </script>
